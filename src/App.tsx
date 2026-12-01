@@ -1858,6 +1858,8 @@ function App() {
   const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  // Shown on the sign-in form after a password reset.
+  const [authNotice, setAuthNotice] = useState("");
   const [mfaChallenge, setMfaChallenge] = useState<MFAChallenge | null>(null);
   const [mfaEnrollment, setMfaEnrollment] = useState<MFAEnrollment | null>(
     null,
@@ -4437,6 +4439,7 @@ function App() {
     event.preventDefault();
     setAuthBusy(true);
     setAuthError("");
+    setAuthNotice("");
 
     try {
       const result = await loginWithIdentifier(
@@ -4960,16 +4963,20 @@ function App() {
     setForgotBusy(true);
     setForgotError("");
     try {
-      const nextSession = await completePasswordReset(
+      await completePasswordReset(
         forgotChallengeToken,
         forgotNewPassword,
         authAppId,
       );
       setLoginLock(null);
       localStorage.removeItem(loginLockStorageKey);
-      sessionEndedGuardRef.current = false;
-      setSession(nextSession);
+      const resetIdentifier = forgotIdentifier.trim();
       cancelForgotPassword();
+      if (resetIdentifier) {
+        setIdentifier(resetIdentifier);
+      }
+      setPassword("");
+      setAuthNotice("Password updated. Sign in with your new password.");
     } catch (error) {
       setForgotError(getErrorMessage(error));
     } finally {
@@ -7095,11 +7102,17 @@ function App() {
                       onClick={() => {
                         setForgotIdentifier(identifier);
                         setAuthError("");
+                        setAuthNotice("");
                         setAuthMode("forgot-password");
                       }}
                     >
                       Forgot password?
                     </button>
+                    {authNotice && !authError && !loginIsLocked ? (
+                      <p className="success-text" role="status">
+                        {authNotice}
+                      </p>
+                    ) : null}
                     {authError && !loginIsLocked ? (
                       <p className="error-text">{authError}</p>
                     ) : null}
