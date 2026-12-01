@@ -1933,9 +1933,9 @@ export async function createAdminSession(
 // producing a token that authorizes the final password-set call; the
 // recovery-code path collapses the first two steps into one, since a TOTP
 // recovery code already in hand is itself the whole credential - there's
-// nothing to "request." All three converge on completePasswordReset, which
-// matches the backend's actual behavior of logging the user in immediately
-// on a successful reset. ---
+// nothing to "request." All three converge on completePasswordReset, after
+// which the admin signs in with the new password: global-auth gives
+// dashboard accounts no session from a reset, so MFA still applies. ---
 
 export interface PasswordResetChallengeToken {
   token: string;
@@ -2019,8 +2019,10 @@ export async function completePasswordReset(
   challengeToken: string,
   password: string,
   authAppId: string,
-): Promise<AdminSession> {
-  const tokens = await request<AuthTokenBundle>("auth", "/api/v1/password/reset", {
+): Promise<void> {
+  // Any tokens in the response (older global-auth revisions sent them) are
+  // ignored, so the new password always goes through sign-in and MFA.
+  await request<unknown>("auth", "/api/v1/password/reset", {
     method: "POST",
     body: { password },
     authRequired: false,
@@ -2028,7 +2030,6 @@ export async function completePasswordReset(
     retryOnUnauthorized: false,
     challengeToken,
   });
-  return createAdminSession(tokens, authAppId);
 }
 
 export async function beginMFAEnrollment(
